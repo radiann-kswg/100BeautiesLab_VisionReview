@@ -64,6 +64,8 @@ def style_match(images: list[Path], official: list[Path], vision: Vision) -> lis
             differences = row.get("differences", []) if isinstance(row, dict) else None
             if type(index) is not int or type(score) is not int or not 1 <= score <= 5:
                 raise ValueError("候補の index か score（1〜5 の整数）が読めません")
+            if index in found:
+                raise ValueError("採点された候補の番号が重複しています")
             if not isinstance(differences, list) or not all(isinstance(item, str) for item in differences):
                 raise ValueError("differences が文字列の配列ではありません")
             found[index] = {"score": score, "differences": [item for item in differences if item]}

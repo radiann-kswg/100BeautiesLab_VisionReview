@@ -60,6 +60,20 @@ class StyleTests(unittest.TestCase):
                               lambda *_: {"candidates": [{"index": 1, "score": 4, "differences": []}]})
         self.assertTrue(all("error" in row and keeps_colour(row) for row in missing))
 
+    def test_duplicate_style_indices_keep_colour(self):
+        from beauty_review.style import keeps_colour, style_match
+
+        def vision(prompt, images):
+            return {"candidates": [
+                {"index": 1, "score": 4},
+                {"index": 2, "score": 3},
+                {"index": 1, "score": 2},
+            ]}
+
+        result = style_match(["a.png", "b.png"], ["official.png"], vision)
+        self.assertEqual(len(result), 2)
+        self.assertTrue(all("error" in row and keeps_colour(row) for row in result))
+
     def test_borderline_is_only_the_threshold_score(self):
         from beauty_review.style import STYLE_PASS, borderline, style_prompt
         self.assertEqual([borderline({"score": score}) for score in (2, 3, 4)], [False, True, False])
