@@ -54,6 +54,30 @@ class SharedReviewTests(unittest.TestCase):
             self.assertEqual((metrics["observed_total"], metrics["unassigned"]), (4, 0))
             self.assertTrue(metrics["exact_match"])
 
+    def test_joint_comparison_can_replay_a_legacy_response_without_a_current_response(self):
+        left = {"position": "左端"}
+        right = [{"position": f"右端 {i}"} for i in range(3)]
+        saved_response = {
+            "tail_tips": [left, *right], "figure_count": 2, "numbers": [],
+            "members": [{"position": "左", "tail_tips": [left]},
+                        {"position": "右", "tail_tips": right}],
+        }
+
+        def replay(prompt, images):
+            self.assertEqual(images, [("数える対象の画像", "side_retry.png")])
+            if "unclear_tails" in prompt:
+                raise LookupError("現行プロンプトの保存応答なし")
+            return saved_response
+
+        result = compare_measurement_prompts([{
+            "image": "side_retry.png", "expected_tail_tips": 4,
+            "expected_member_counts": {"Fuji": 1, "Treidre": 3},
+            "member_positions": {"legacy": {"左": "Fuji", "右": "Treidre"}},
+        }], replay, joint=True)[0]
+        self.assertEqual(result["legacy"], saved_response)
+        self.assertTrue(result["legacy_metrics"]["exact_match"])
+        self.assertEqual(result["current_metrics"], {"error": "現行プロンプトの保存応答なし"})
+
     def test_joint_comparison_keeps_member_discrepancies_separate(self):
         def vision(prompt, images):
             return {"tail_tips": [{"position": "中央"}, {"position": "右外側"}],
