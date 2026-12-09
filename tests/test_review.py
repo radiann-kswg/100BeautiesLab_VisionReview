@@ -31,6 +31,32 @@ class SharedReviewTests(unittest.TestCase):
         self.assertEqual(measure("joint.png", vision, joint=True)["members"][0]["position"], "画面右")
         self.assertIn("error", measure("joint.png", lambda *_: {}, joint=True))
 
+    def test_tail_prompt_covers_segmented_and_braided_without_expected_counts(self):
+        from beauty_review.measure import PROMPTS
+        base, joint = PROMPTS["current"]
+        for word in ("分節", "編み", "房", "unclear_tails"):
+            self.assertIn(word, base)
+        self.assertIn("unattributed_tails", joint)
+        self.assertNotIn("分節", PROMPTS["legacy"][0])
+
+    def test_joint_tail_comparison_separates_swap_and_occlusion(self):
+        from beauty_review.measure import compare_prompts, compare_tails
+        measured = {"tail_tips": [{}] * 5, "figure_count": 2, "numbers": [],
+                    "unattributed_tails": [{"position": "中央", "reason": "重なり"}],
+                    "members": [{"position": "左", "visible_number": "1", "tail_tips": [{}] * 3},
+                                {"position": "右", "visible_number": "2", "tail_tips": [{}]}]}
+        result = compare_tails(measured, {"1": 1, "2": 4})
+        self.assertEqual((result["exact"], result["missed"], result["extra"]), (0, 3, 2))
+        self.assertEqual((result["swapped"], result["unattributed"], result["missed_unexplained"]), (2, 1, 0))
+        single = compare_tails({"tail_tips": [{"shape": "分節"}] * 3, "figure_count": 1, "numbers": []}, {"": 3})
+        self.assertEqual(single["exact"], 1)
+
+        def vision(prompt, images):
+            return {"tail_tips": [{}] * (3 if "分節" in prompt else 0), "figure_count": 1, "numbers": []}
+        both = compare_prompts([("fuji.png", {"": 3}, False)], vision)
+        self.assertEqual([both[k][0]["exact"] for k in ("legacy", "current")], [0, 1])
+        self.assertIn("error", compare_tails(measure("x.png", lambda *_: {}), {"": 1}))
+
     def test_mixing_requires_valid_json_shape(self):
         self.assertEqual(mixed_issues({"mixed": ["", "混色"]}), ["混色"])
         with self.assertRaises(ValueError):
