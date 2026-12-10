@@ -31,6 +31,13 @@ class SharedReviewTests(unittest.TestCase):
         self.assertEqual(measure("joint.png", vision, joint=True)["members"][0]["position"], "画面右")
         self.assertIn("error", measure("joint.png", lambda *_: {}, joint=True))
 
+    def test_count_prompt_excludes_non_tail_tassels(self):
+        # 物品化では物の房飾りが尾の先端に見えやすい。旧版の除外を現行の計測文にも残す
+        prompts = []
+        measure("draft.png", lambda prompt, _: prompts.append(prompt) or {})
+        for excluded in ("髪", "リボン", "衣装飾り", "物の房飾り"):
+            self.assertIn(excluded, prompts[0])
+
     def test_joint_comparison_counts_global_tips_once_and_uses_labelled_positions(self):
         def vision(prompt, images):
             current = "分節" in prompt
