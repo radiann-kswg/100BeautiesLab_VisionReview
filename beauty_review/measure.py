@@ -80,22 +80,36 @@ def measure(image: Path, vision: Vision, *, joint: bool = False) -> dict:
     )
 
 
-def _tail_metrics(measured: dict, sample: dict, version: str) -> dict:
+def _tip_position(tip: object) -> str:
+    position = tip.get("position") if isinstance(tip, dict) else None
+    return position.strip() if isinstance(position, str) else ""
+
+
+def _tail_metrics(measured: dict, sample: dict, version: str, *, joint: bool) -> dict:
     if "error" in measured:
         return {"error": measured["error"]}
     observed = len(measured["tail_tips"])
     expected = sample["expected_tail_tips"]
-    members = measured.get("members", [])
-    assigned = sum(len(member["tail_tips"]) for member in members)
+    members = measured["members"] if joint else []
+    unassigned = 0
+    inconsistent = False
+    if joint:
+        global_positions = {_tip_position(tip) for tip in measured["tail_tips"]}
+        global_positions.discard("")
+        reported_assignments = [_tip_position(tip) for member in members for tip in member["tail_tips"]]
+        assigned_positions = global_positions.intersection(reported_assignments)
+        unassigned = observed - len(assigned_positions)
+        inconsistent = (len(global_positions) != observed
+                        or len(assigned_positions) != len(reported_assignments))
     result = {
         "expected_total": expected,
         "observed_total": observed,
         "exact_count": observed == expected,
         "missed": max(0, expected - observed),
         "extra": max(0, observed - expected),
-        "unassigned": max(0, observed - assigned) if "members" in measured else 0,
-        "unclear": len(measured.get("unclear_tails", [])),
-        "inconsistent_member_total": assigned > observed,
+        "unassigned": unassigned,
+        "unclear": len(measured["unclear_tails"]) if "unclear_tails" in measured else None,
+        "inconsistent_member_total": inconsistent,
     }
     expected_members = sample.get("expected_member_counts")
     if expected_members is None:
@@ -125,6 +139,11 @@ def _tail_metrics(measured: dict, sample: dict, version: str) -> dict:
 
 def compare_measurement_prompts(samples: list[dict], vision: Vision, *, joint: bool = False) -> list[dict]:
     """同じ画像・モデルで計測文を比較する。期待本数と目視の位置対応は集計だけに使う。"""
+    for sample in samples:
+        expected = sample.get("expected_tail_tips")
+        if type(expected) is not int or expected < 0:
+            raise ValueError("expected_tail_tips に 0 以上の整数を指定してください")
+
     comparisons = []
     for sample in samples:
         image = sample["image"]
@@ -136,8 +155,8 @@ def compare_measurement_prompts(samples: list[dict], vision: Vision, *, joint: b
             "image": str(image),
             "legacy": legacy,
             "current": current,
-            "legacy_metrics": _tail_metrics(legacy, sample, "legacy"),
-            "current_metrics": _tail_metrics(current, sample, "current"),
+            "legacy_metrics": _tail_metrics(legacy, sample, "legacy", joint=joint),
+            "current_metrics": _tail_metrics(current, sample, "current", joint=joint),
         })
     return comparisons
 

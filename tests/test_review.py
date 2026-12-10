@@ -76,6 +76,7 @@ class SharedReviewTests(unittest.TestCase):
         }], replay, joint=True)[0]
         self.assertEqual(result["legacy"], saved_response)
         self.assertTrue(result["legacy_metrics"]["exact_match"])
+        self.assertIsNone(result["legacy_metrics"]["unclear"])
         self.assertEqual(result["current_metrics"], {"error": "現行プロンプトの保存応答なし"})
 
     def test_joint_comparison_keeps_member_discrepancies_separate(self):
@@ -97,6 +98,50 @@ class SharedReviewTests(unittest.TestCase):
         self.assertEqual(metrics["member_extra"], {"Treidre": 1})
         self.assertFalse(metrics["exact_match"])
         self.assertTrue(result["legacy_metrics"]["member_comparison_unverified"])
+
+    def test_joint_comparison_checks_unique_global_tip_assignments(self):
+        left = {"position": "先端A"}
+        right = {"position": "先端B"}
+        labels = {"左": "Fuji", "右": "Treidre"}
+        sample = {"image": "joint.png", "expected_tail_tips": 2,
+                  "expected_member_counts": {"Fuji": 1, "Treidre": 1},
+                  "member_positions": {"legacy": labels, "current": labels}}
+
+        for name, global_tips, right_tip, verified in (
+            ("distinct", [left, right], right, True),
+            ("duplicate assignment", [left, right], left, False),
+            ("unknown assignment", [left, right], {"position": "先端C"}, False),
+            ("duplicate global position", [left, left], left, False),
+        ):
+            with self.subTest(name=name):
+                def vision(*_):
+                    return {"tail_tips": global_tips, "figure_count": 2, "numbers": [],
+                            "members": [{"position": "左", "tail_tips": [left]},
+                                        {"position": "右", "tail_tips": [right_tip]}]}
+
+                result = compare_measurement_prompts([sample], vision, joint=True)[0]
+                for version in ("legacy", "current"):
+                    metrics = result[f"{version}_metrics"]
+                    self.assertEqual(metrics["unassigned"], 0 if verified else 1)
+                    self.assertEqual(metrics["inconsistent_member_total"], not verified)
+                    self.assertEqual(metrics["exact_match"], verified)
+
+    def test_single_comparison_ignores_members(self):
+        def vision(*_):
+            return {"tail_tips": [], "figure_count": 1, "numbers": [], "members": None}
+
+        result = compare_measurement_prompts([{"image": "single.png", "expected_tail_tips": 0}], vision)[0]
+        for version in ("legacy", "current"):
+            self.assertTrue(result[f"{version}_metrics"]["exact_count"])
+
+    def test_comparison_validates_expected_counts_before_calling_vision(self):
+        calls = []
+        with self.assertRaisesRegex(ValueError, "expected_tail_tips"):
+            compare_measurement_prompts([
+                {"image": "valid.png", "expected_tail_tips": 1},
+                {"image": "invalid.png", "expected_tail_tips": "1"},
+            ], lambda *args: calls.append(args))
+        self.assertEqual(calls, [])
 
     def test_mixing_requires_valid_json_shape(self):
         self.assertEqual(mixed_issues({"mixed": ["", "混色"]}), ["混色"])
