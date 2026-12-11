@@ -9,5 +9,8 @@ description = "Shared illustration inspection and correction rules for 100Beauti
 requires-python = ">=3.10"
 license = {text = "CC-BY-NC-4.0"}
 
+[project.optional-dependencies]
+screening = ["Pillow>=10"]
+
 [tool.setuptools.packages.find]
 include = ["beauty_review*"]

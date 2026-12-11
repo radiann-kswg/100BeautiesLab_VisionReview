@@ -200,3 +200,13 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(STYLE_PASS, 3)
         self.assertIn("人物", style_prompt(2))             # 背景と材質は点に入れない
         self.assertIn("背景・材質:", style_prompt(2))
+
+    def test_screening_is_short_and_stops_retry_loop(self):
+        from beauty_review.screening import chat_review_prompt, next_step, screen
+        self.assertIn("赤い髪", chat_review_prompt("赤い髪 "))
+        ng = screen("a.png", lambda prompt, images: {"ok": False, "reason": "尾" * 100, "extra": 1})
+        self.assertEqual(ng, {"ok": False, "reason": "尾" * 40})
+        self.assertEqual(next_step(ng, 0), "retry")
+        self.assertEqual(next_step(ng, 1), "manual")
+        self.assertEqual(next_step(screen("a.png", lambda *_: {}), 0), "manual")
+        self.assertEqual(next_step({"ok": True}, 5), "accept")
