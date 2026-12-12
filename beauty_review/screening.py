@@ -63,7 +63,10 @@ def shrink(image: str | Path, out: str | Path, long_edge: int = SCREENING_LONG_E
 
 def screen(image: str | Path, vision: Vision) -> dict:
     """一次スクリーニング。設定資料はキャッシュ側にある前提で、画像と短い指示だけ送る。"""
-    result = vision(SCREENING_PROMPT, [("検品対象の画像", str(image))])
+    try:
+        result = vision(SCREENING_PROMPT, [("検品対象の画像", str(image))])
+    except Exception:
+        result = None
     if not isinstance(result, dict) or not isinstance(result.get("ok"), bool):
         return {"ok": False, "reason": "判定不能", "error": True}
     return {"ok": result["ok"], "reason": "" if result["ok"] else str(result.get("reason", ""))[:40]}

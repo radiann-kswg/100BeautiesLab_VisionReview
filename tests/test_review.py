@@ -210,3 +210,14 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(next_step(ng, 1), "manual")
         self.assertEqual(next_step(screen("a.png", lambda *_: {}), 0), "manual")
         self.assertEqual(next_step({"ok": True}, 5), "accept")
+
+    def test_screening_callback_error_goes_to_manual_review(self):
+        from json import JSONDecodeError
+        from beauty_review.screening import next_step, screen
+
+        def unreadable(*_):
+            raise JSONDecodeError("invalid response", "", 0)
+
+        verdict = screen("a.png", unreadable)
+        self.assertEqual(verdict, {"ok": False, "reason": "判定不能", "error": True})
+        self.assertEqual(next_step(verdict, 0), "manual")
