@@ -14,7 +14,7 @@ GeneratorsAI と ShapeChangerAI が使う画像検査の共通 Python パッケ�
 API 側は軽量な一次スクリーニングだけを残す。
 - 設定資料と採点基準は `cacheable_context` で固定文字列にし、利用側で Context Caching に載せる。
 - 画像は `shrink` で長辺 768px 以下に縮小して送る（`pip install -e .[screening]` で Pillow を入れる）。
-- モデルは `SCREENING_MODEL`（Flash 系）に固定し、`screen` は `{"ok", "reason"}` の短い JSON だけを返す。
+- 呼び出し側は画像入力に対応する `SCREENING_MODEL`（`gemini-3.5-flash-lite`）を指定する。`screen` は短い `ok` と `reason` を返し、判定不能時は `error: True` を添える。
 - NG 時は `next_step` に従う。自動再生成は `MAX_AUTO_RETRIES`（既定 1 回）までで、以降と判定不能は `manual`（チャットでの手動承認）に回し、無限再実行を防ぐ。
 
 開発時は `python -m pip install -e .` でインストールし、`python -m unittest discover -s tests` で確認する。利用側の依存は公開コミットの SHA に固定する。

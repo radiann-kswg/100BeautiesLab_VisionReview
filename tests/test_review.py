@@ -221,3 +221,30 @@ class StyleTests(unittest.TestCase):
         verdict = screen("a.png", unreadable)
         self.assertEqual(verdict, {"ok": False, "reason": "判定不能", "error": True})
         self.assertEqual(next_step(verdict, 0), "manual")
+
+    def test_screening_shrinks_image_and_keeps_aspect_ratio(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from beauty_review.screening import shrink
+
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow は screening の任意依存")
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "source.png"
+            target = Path(directory) / "target.png"
+            Image.new("RGB", (1600, 800)).save(source)
+            self.assertEqual(shrink(source, target), target)
+            with Image.open(target) as result:
+                self.assertEqual(result.size, (768, 384))
+            with Image.open(source) as original:
+                self.assertEqual(original.size, (1600, 800))
+
+    def test_screening_identifies_missing_optional_dependency(self):
+        from unittest.mock import patch
+        from beauty_review.screening import shrink
+
+        with patch.dict("sys.modules", {"PIL": None}):
+            with self.assertRaisesRegex(ImportError, r"beauty-review\[screening\]"):
+                shrink("source.png", "target.png")

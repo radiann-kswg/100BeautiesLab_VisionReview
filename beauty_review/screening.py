@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .laterality import Vision
 
-SCREENING_MODEL = "gemini-2.5-flash"
+SCREENING_MODEL = "gemini-3.5-flash-lite"
 SCREENING_LONG_EDGE = 768
 MAX_AUTO_RETRIES = 1
 
@@ -52,7 +52,10 @@ def cacheable_context(settings: str, criteria: str = "") -> str:
 
 def shrink(image: str | Path, out: str | Path, long_edge: int = SCREENING_LONG_EDGE) -> Path:
     """長辺を long_edge 以下に縮小した複製を out に保存する。Pillow が必要。"""
-    from PIL import Image
+    try:
+        from PIL import Image
+    except ImportError as err:
+        raise ImportError("画像の縮小には Pillow が必要です。pip install 'beauty-review[screening]' で追加してください。") from err
 
     with Image.open(image) as source:
         copy = source.copy()
